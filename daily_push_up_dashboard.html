@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="วิดพื้นวันนี้" />
+  <meta name="theme-color" content="#09090b" />
+  <title>วิดพื้นวันนี้ — Daily Push-Up Dashboard</title>
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%2309090b'/%3E%3Ccircle cx='90' cy='90' r='62' fill='none' stroke='%2327272a' stroke-width='14'/%3E%3Ccircle cx='90' cy='90' r='62' fill='none' stroke='%2310b981' stroke-width='14' stroke-linecap='round' stroke-dasharray='300 400' transform='rotate(-90 90 90)'/%3E%3Ctext x='90' y='103' text-anchor='middle' font-size='44' font-family='sans-serif' font-weight='bold' fill='%23ffffff'%3E100%3C/text%3E%3C/svg%3E" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    body {
+      font-family: 'Inter', 'Noto Sans Thai', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #09090b;
+      color: #fafafa;
+      -webkit-tap-highlight-color: transparent;
+      padding-top: var(--safe-top);
+      padding-bottom: calc(var(--safe-bottom) + 16px);
+    }
+    .ring-transition {
+      transition: stroke-dashoffset 0.55s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.3s ease;
+    }
+    .tap-scale {
+      transition: transform 0.12s ease, background-color 0.2s ease, border-color 0.2s ease;
+    }
+    .tap-scale:active {
+      transform: scale(0.96);
+    }
+    /* Hide number input arrows */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-emerald-500/30">
+
+  <div class="max-w-md mx-auto px-4 pt-4 pb-8 space-y-5">
+    <!-- Top Header -->
+    <header class="flex items-center justify-between">
+      <div>
+        <p id="todayDateLabel" class="text-xs font-medium text-zinc-400 tracking-wide"></p>
+        <h1 class="text-xl font-bold tracking-tight text-white flex items-center gap-2">
+          <span>วิดพื้นวันนี้</span>
+          <span id="streakBadge" class="hidden text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/25">🔥 0 วันติด</span>
+        </h1>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="soundToggleBtn" type="button" aria-label="เปิด/ปิดเสียง" class="tap-scale w-9 h-9 rounded-full bg-zinc-900 border border-zinc-800 flex items-center justify-center text-zinc-300 hover:text-white">
+          <svg id="soundOnIcon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15.54 8.46a5 5 0 010 7.07"/><path stroke-linecap="round" stroke-linejoin="round" d="M19.07 4.93a10 10 0 010 14.14"/></svg>
+          <svg id="soundOffIcon" class="w-4 h-4 hidden text-zinc-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+        </button>
+        <button id="openPinGuideBtn" type="button" class="tap-scale h-9 px-3 rounded-full bg-zinc-900 border border-zinc-800 text-xs font-medium text-zinc-300 hover:text-white flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+          <span>ปักหมุด iPhone</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Progress Ring Card -->
+    <section class="rounded-3xl bg-zinc-900/90 border border-zinc-800/80 p-5 shadow-xl relative overflow-hidden">
+      <div class="flex items-center justify-between gap-4">
+        <!-- Circular Ring -->
+        <div class="relative w-36 h-36 shrink-0 flex items-center justify-center">
+          <svg class="w-full h-full -rotate-90" viewBox="0 0 140 140">
+            <circle cx="70" cy="70" r="58" fill="none" stroke="#27272a" stroke-width="12" />
+            <circle id="progressRing" cx="70" cy="70" r="58" fill="none" stroke="#10b981" stroke-width="12" stroke-linecap="round" stroke-dasharray="364.42" stroke-dashoffset="364.42" class="ring-transition" />
+          </svg>
+          <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+            <span id="completedCount" class="text-3xl font-extrabold tracking-tight text-white tabular-nums">0</span>
+            <span id="goalSubLabel" class="text-xs font-medium text-zinc-400">/ 100 ครั้ง</span>
+            <span id="percentBadge" class="mt-0.5 text-[11px] font-bold text-emerald-400">0%</span>
+          </div>
+        </div>
+
+        <!-- Right Stats & Goal Button -->
+        <div class="flex-1 space-y-3">
+          <div>
+            <p class="text-xs text-zinc-400">สถานะวันนี้</p>
+            <p id="remainingText" class="text-base font-bold text-white mt-0.5">เหลืออีก 100 ครั้ง</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button id="openGoalModalBtn" type="button" class="tap-scale px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold text-zinc-100 border border-zinc-700/60 flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
+              <span>ตั้งเป้าหมายรายวัน</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Rest Timer Bar -->
+      <div class="mt-4 pt-3.5 border-t border-zinc-800/80 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-medium text-zinc-400">⏱ จับเวลาพัก:</span>
+          <span id="timerDisplay" class="text-sm font-bold tabular-nums text-zinc-200">01:00</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button type="button" data-timer-sec="45" class="timer-preset tap-scale px-2 py-1 rounded-lg bg-zinc-800 text-[11px] font-semibold text-zinc-300">45วิ</button>
+          <button type="button" data-timer-sec="60" class="timer-preset tap-scale px-2 py-1 rounded-lg bg-zinc-800 text-[11px] font-semibold text-zinc-300">60วิ</button>
+          <button type="button" data-timer-sec="90" class="timer-preset tap-scale px-2 py-1 rounded-lg bg-zinc-800 text-[11px] font-semibold text-zinc-300">90วิ</button>
+          <button id="timerToggleBtn" type="button" class="tap-scale px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-[11px] font-bold">เริ่ม</button>
+          <button id="timerResetBtn" type="button" class="tap-scale px-2 py-1 rounded-lg bg-zinc-800 text-zinc-400 text-[11px] font-semibold">รีเซ็ต</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Quick Add Reps -->
+    <section class="rounded-2xl bg-zinc-900/70 border border-zinc-800/80 p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-bold text-zinc-200">นับจำนวนวิดพื้น</h2>
+        <button id="undoLastBtn" type="button" class="tap-scale text-xs font-medium text-zinc-400 hover:text-zinc-200 disabled:opacity-40">ย้อนกลับล่าสุด</button>
+      </div>
+      <div class="grid grid-cols-4 gap-2">
+        <button type="button" data-quick-add="5" class="quick-add-btn tap-scale py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700/60 text-sm font-bold text-white">+5</button>
+        <button type="button" data-quick-add="10" class="quick-add-btn tap-scale py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700/60 text-sm font-bold text-white">+10</button>
+        <button type="button" data-quick-add="15" class="quick-add-btn tap-scale py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700/60 text-sm font-bold text-white">+15</button>
+        <button type="button" data-quick-add="20" class="quick-add-btn tap-scale py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700/60 text-sm font-bold text-white">+20</button>
+      </div>
+      <form id="customAddForm" class="flex gap-2">
+        <input id="customAddInput" type="number" min="1" max="500" placeholder="ใส่จำนวนครั้งที่ทำได้..." class="flex-1 rounded-xl bg-zinc-950 border border-zinc-800 px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-emerald-500" />
+        <button type="submit" class="tap-scale px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-sm">บันทึก</button>
+      </form>
+    </section>
+
+    <!-- 7-Day History -->
+    <section class="rounded-2xl bg-zinc-900/70 border border-zinc-800/80 p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-bold text-zinc-200">สถิติ 7 วันล่าสุด</h2>
+        <span id="weeklyTotalLabel" class="text-xs font-medium text-emerald-400">รวม 0 ครั้ง</span>
+      </div>
+      <div id="weeklyBars" class="grid grid-cols-7 gap-2 items-end h-24 pt-2">
+        <!-- Rendered dynamically -->
+      </div>
+    </section>
+
+    <!-- Today's Activity Log -->
+    <section class="rounded-2xl bg-zinc-900/70 border border-zinc-800/80 p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-bold text-zinc-200">ประวัติการกดวันนี้</h2>
+        <button id="resetTodayBtn" type="button" class="text-xs font-medium text-rose-400/80 hover:text-rose-400">ล้างข้อมูลวันนี้</button>
+      </div>
+      <ul id="todayLogList" class="space-y-2 text-sm">
+        <!-- Rendered dynamically -->
+      </ul>
+    </section>
+  </div>
+
+  <!-- Goal & Split Modal -->
+  <div id="goalModal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4">
+    <div class="w-full max-w-md rounded-t-3xl sm:rounded-3xl bg-zinc-900 border border-zinc-800 p-5 space-y-5 animate-slide-up">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-bold text-white">ตั้งเป้าหมายรายวัน</h3>
+        <button id="closeGoalModalBtn" type="button" class="w-8 h-8 rounded-full bg-zinc-800 text-zinc-400 hover:text-white flex items-center justify-center">✕</button>
+      </div>
+
+      <div class="space-y-2">
+        <label class="text-xs font-semibold text-zinc-400">เป้าหมายรายวัน (ครั้ง)</label>
+        <div class="grid grid-cols-4 gap-2">
+          <button type="button" data-goal-preset="50" class="goal-preset-btn tap-scale py-2 rounded-xl bg-zinc-800 text-sm font-bold text-zinc-200 border border-zinc-700">50</button>
+          <button type="button" data-goal-preset="100" class="goal-preset-btn tap-scale py-2 rounded-xl bg-zinc-800 text-sm font-bold text-zinc-200 border border-zinc-700">100</button>
+          <button type="button" data-goal-preset="150" class="goal-preset-btn tap-scale py-2 rounded-xl bg-zinc-800 text-sm font-bold text-zinc-200 border border-zinc-700">150</button>
+          <button type="button" data-goal-preset="200" class="goal-preset-btn tap-scale py-2 rounded-xl bg-zinc-800 text-sm font-bold text-zinc-200 border border-zinc-700">200</button>
+        </div>
+        <input id="goalInput" type="number" min="5" max="1000" value="100" class="w-full rounded-xl bg-zinc-950 border border-zinc-800 px-3.5 py-2.5 text-base font-bold text-white focus:outline-none focus:border-emerald-500" />
+      </div>
+
+      <button id="saveGoalBtn" type="button" class="tap-scale w-full py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-extrabold text-sm">บันทึกเป้าหมาย</button>
+    </div>
+  </div>
+
+  <!-- iPhone Home Screen Pin Guide Modal -->
+  <div id="pinGuideModal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4">
+    <div class="w-full max-w-md rounded-t-3xl sm:rounded-3xl bg-zinc-900 border border-zinc-800 p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-bold text-white">วิธีปักหมุดไว้หน้าโฮม iPhone</h3>
+        <button id="closePinGuideBtn" type="button" class="w-8 h-8 rounded-full bg-zinc-800 text-zinc-400 hover:text-white flex items-center justify-center">✕</button>
+      </div>
+      <ol class="space-y-3 text-sm text-zinc-300">
+        <li class="flex gap-3 items-start">
+          <span class="w-6 h-6 rounded-full bg-emerald-500/20 text-emerald-400 font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">1</span>
+          <span>นำไฟล์ <code class="text-emerald-400">pushup-tracker.html</code> ไปเปิดผ่านเว็บเบราว์เซอร์ <strong>Safari</strong> บน iPhone (เช่น อัปโหลดขึ้น Netlify Drop หรือ GitHub Pages ฟรีเพื่อให้ได้ลิงก์ HTTPS)</span>
+        </li>
+        <li class="flex gap-3 items-start">
+          <span class="w-6 h-6 rounded-full bg-emerald-500/20 text-emerald-400 font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">2</span>
+          <span>แตะปุ่ม <strong>แชร์ (Share)</strong> รูปสี่เหลี่ยมมีลูกศรชี้ขึ้นที่แถบด้านล่างของ Safari</span>
+        </li>
+        <li class="flex gap-3 items-start">
+          <span class="w-6 h-6 rounded-full bg-emerald-500/20 text-emerald-400 font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">3</span>
+          <span>เลื่อนลงแล้วเลือก <strong>เพิ่มไปยังหน้าจอโฮม (Add to Home Screen)</strong> จากนั้นกด <strong>เพิ่ม</strong> ก็จะได้ไอคอนแอปไว้กดนับวิดพื้นทันที</span>
+        </li>
+      </ol>
+      <button id="closePinGuideConfirmBtn" type="button" class="tap-scale w-full py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white font-semibold text-sm">เข้าใจแล้ว</button>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-zinc-800 border border-zinc-700 text-xs font-semibold text-white shadow-lg opacity-0 pointer-events-none transition-opacity duration-200"></div>
+
+  <script>
+    const STORAGE_KEY = 'pushup_dashboard_v1';
+    const RING_CIRCUMFERENCE = 2 * Math.PI * 58; // 364.42
+
+    function getLocalDateKey(offsetDays = 0) {
+      const d = new Date();
+      d.setDate(d.getDate() + offsetDays);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function formatThaiDate(dateObj) {
+      return dateObj.toLocaleDateString('th-TH', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric'
+      });
+    }
+
+    function loadState() {
+      const fallback = {
+        goal: 100,
+        splitMode: 'reps',
+        splitValue: 20,
+        soundEnabled: true,
+        days: {}
+      };
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return fallback;
+        const parsed = JSON.parse(raw);
+        const merged = { ...fallback, ...parsed, days: parsed.days || {} };
+        if (merged.splitMode === 'sets') {
+          merged.splitValue = Math.max(1, Math.round((merged.goal || 100) / (merged.splitValue || 5)));
+        }
+        merged.splitMode = 'reps';
+        return merged;
+      } catch (e) {
+        return fallback;
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        // Ignore storage quota or sandbox restrictions
+      }
+    }
+
+    let state = loadState();
+    let timerSecondsLeft = 60;
+    let timerDefaultSeconds = 60;
+    let timerInterval = null;
+    let audioCtx = null;
+
+    function playChime(isGoalComplete = false) {
+      if (!state.soundEnabled) return;
+      try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return;
+        if (!audioCtx) audioCtx = new AudioContextClass();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const now = audioCtx.currentTime;
+        const freqs = isGoalComplete ? [523.25, 659.25, 783.99, 1046.5] : [587.33, 880];
+        freqs.forEach((freq, idx) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+          gain.gain.setValueAtTime(0.001, now + idx * 0.08);
+          gain.gain.exponentialRampToValueAtTime(0.12, now + idx * 0.08 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.22);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now + idx * 0.08);
+          osc.stop(now + idx * 0.08 + 0.25);
+        });
+      } catch (e) {}
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.remove('opacity-0');
+      toast.classList.add('opacity-100');
+      clearTimeout(toast._hideTimer);
+      toast._hideTimer = setTimeout(() => {
+        toast.classList.remove('opacity-100');
+        toast.classList.add('opacity-0');
+      }, 2200);
+    }
+
+    function computeSetPlan(goal, mode, value) {
+      const safeGoal = Math.max(1, Number(goal) || 100);
+      const safeVal = Math.max(1, Number(value) || 1);
+      const sets = [];
+      if (mode === 'sets') {
+        const numSets = Math.min(safeVal, safeGoal);
+        const base = Math.floor(safeGoal / numSets);
+        const rem = safeGoal % numSets;
+        for (let i = 0; i < numSets; i++) {
+          sets.push(base + (i < rem ? 1 : 0));
+        }
+      } else {
+        const repsPerSet = Math.min(safeVal, safeGoal);
+        let left = safeGoal;
+        while (left > 0) {
+          const take = Math.min(repsPerSet, left);
+          sets.push(take);
+          left -= take;
+        }
+      }
+      return sets;
+    }
+
+    function getTodayData() {
+      const key = getLocalDateKey(0);
+      if (!state.days[key]) {
+        state.days[key] = {
+          completedSetIndices: [],
+          extraLogs: [], // { id, reps, time, label }
+          goalAtDay: state.goal
+        };
+      }
+      return state.days[key];
+    }
+
+    function getDayTotal(dayObj, goal, splitMode, splitValue) {
+      if (!dayObj) return 0;
+      const plan = computeSetPlan(dayObj.goalAtDay || goal, splitMode, splitValue);
+      let setSum = 0;
+      (dayObj.completedSetIndices || []).forEach(idx => {
+        if (plan[idx] !== undefined) setSum += plan[idx];
+      });
+      const extraSum = (dayObj.extraLogs || []).reduce((acc, item) => acc + (Number(item.reps) || 0), 0);
+      return setSum + extraSum;
+    }
+
+    function computeStreak() {
+      let streak = 0;
+      const todayKey = getLocalDateKey(0);
+      const todayTotal = getDayTotal(state.days[todayKey], state.goal, state.splitMode, state.splitValue);
+      const startOffset = todayTotal >= state.goal ? 0 : -1;
+      for (let i = startOffset; i >= -30; i--) {
+        const k = getLocalDateKey(i);
+        const d = state.days[k];
+        if (!d) break;
+        const g = d.goalAtDay || state.goal;
+        const total = getDayTotal(d, g, state.splitMode, state.splitValue);
+        if (total >= g) streak++;
+        else break;
+      }
+      return streak;
+    }
+
+    function triggerGoalCelebrationIfNeeded(prevTotal, newTotal) {
+      if (prevTotal < state.goal && newTotal >= state.goal) {
+        playChime(true);
+        showToast('🎉 ยินดีด้วย! ทำครบเป้าหมายวันนี้แล้ว');
+        if (typeof confetti === 'function') {
+          confetti({ particleCount: 70, spread: 65, origin: { y: 0.6 } });
+        }
+      } else if (newTotal > prevTotal) {
+        playChime(false);
+      }
+    }
+
+    function addExtraReps(reps, label = 'บันทึกวิดพื้น') {
+      const num = parseInt(reps, 10);
+      if (!num || num <= 0) return;
+      const today = getTodayData();
+      today.goalAtDay = state.goal;
+      const prevTotal = getDayTotal(today, state.goal, state.splitMode, state.splitValue);
+
+      today.extraLogs.push({
+        id: Date.now() + Math.random(),
+        reps: num,
+        label,
+        time: new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })
+      });
+
+      const newTotal = getDayTotal(today, state.goal, state.splitMode, state.splitValue);
+      saveState();
+      render();
+      showToast(`+${num} ครั้ง เรียบร้อย`);
+      triggerGoalCelebrationIfNeeded(prevTotal, newTotal);
+    }
+
+    function removeExtraLog(id) {
+      const today = getTodayData();
+      today.extraLogs = today.extraLogs.filter(item => item.id !== id);
+      saveState();
+      render();
+    }
+
+    function undoLastAction() {
+      const today = getTodayData();
+      if (today.extraLogs.length > 0) {
+        const removed = today.extraLogs.pop();
+        saveState();
+        render();
+        showToast(`ยกเลิก +${removed.reps} ครั้งแล้ว`);
+      } else if (today.completedSetIndices.length > 0) {
+        const idx = today.completedSetIndices.pop();
+        if (today.setTimestamps) delete today.setTimestamps[idx];
+        saveState();
+        render();
+        showToast(`ยกเลิกรอบที่ ${idx + 1} แล้ว`);
+      }
+    }
+
+    function render() {
+      document.getElementById('todayDateLabel').textContent = formatThaiDate(new Date());
+
+      const today = getTodayData();
+      const plan = computeSetPlan(state.goal, state.splitMode, state.splitValue);
+      const total = getDayTotal(today, state.goal, state.splitMode, state.splitValue);
+      const pct = Math.min(100, Math.round((total / state.goal) * 100));
+      const remaining = Math.max(0, state.goal - total);
+
+      // Ring
+      const ring = document.getElementById('progressRing');
+      const offset = RING_CIRCUMFERENCE * (1 - Math.min(1, total / state.goal));
+      ring.style.strokeDashoffset = offset;
+      ring.style.stroke = total >= state.goal ? '#34d399' : '#10b981';
+
+      document.getElementById('completedCount').textContent = total;
+      document.getElementById('goalSubLabel').textContent = `/ ${state.goal} ครั้ง`;
+      document.getElementById('percentBadge').textContent = `${pct}%`;
+
+      const remEl = document.getElementById('remainingText');
+      if (remaining === 0) {
+        remEl.textContent = 'ครบเป้าหมายแล้ว! 🎉';
+        remEl.className = 'text-base font-bold text-emerald-400 mt-0.5';
+      } else {
+        remEl.textContent = `เหลืออีก ${remaining} ครั้ง`;
+        remEl.className = 'text-base font-bold text-white mt-0.5';
+      }
+
+
+
+      // Streak badge
+      const streak = computeStreak();
+      const streakBadge = document.getElementById('streakBadge');
+      if (streak > 0) {
+        streakBadge.textContent = `🔥 ${streak} วันติด`;
+        streakBadge.classList.remove('hidden');
+      } else {
+        streakBadge.classList.add('hidden');
+      }
+
+
+
+      // Undo button state
+      const undoBtn = document.getElementById('undoLastBtn');
+      undoBtn.disabled = today.extraLogs.length === 0 && today.completedSetIndices.length === 0;
+
+      // Sound icon
+      document.getElementById('soundOnIcon').classList.toggle('hidden', !state.soundEnabled);
+      document.getElementById('soundOffIcon').classList.toggle('hidden', state.soundEnabled);
+
+      // Weekly 7-day bars
+      const weeklyBars = document.getElementById('weeklyBars');
+      weeklyBars.innerHTML = '';
+      let weeklySum = 0;
+      const dayTotals = [];
+      for (let i = -6; i <= 0; i++) {
+        const key = getLocalDateKey(i);
+        const dObj = state.days[key];
+        const val = dObj ? getDayTotal(dObj, dObj.goalAtDay || state.goal, state.splitMode, state.splitValue) : 0;
+        const g = (dObj && dObj.goalAtDay) || state.goal;
+        weeklySum += val;
+        const dt = new Date();
+        dt.setDate(dt.getDate() + i);
+        dayTotals.push({
+          label: i === 0 ? 'วันนี้' : dt.toLocaleDateString('th-TH', { weekday: 'short' }),
+          val,
+          goal: g,
+          isToday: i === 0
+        });
+      }
+      const maxVal = Math.max(state.goal, ...dayTotals.map(d => d.val), 10);
+      document.getElementById('weeklyTotalLabel').textContent = `รวม ${weeklySum} ครั้ง`;
+
+      dayTotals.forEach(item => {
+        const hPct = Math.max(6, Math.round((item.val / maxVal) * 100));
+        const reached = item.val >= item.goal && item.val > 0;
+        const col = document.createElement('div');
+        col.className = 'flex flex-col items-center gap-1 h-full justify-end';
+        col.innerHTML = `
+          <span class="text-[10px] tabular-nums text-zinc-400">${item.val > 0 ? item.val : ''}</span>
+          <div class="w-full max-w-[26px] rounded-t-lg transition-all duration-300 ${
+            reached ? 'bg-emerald-400' : item.isToday ? 'bg-emerald-500/60' : item.val > 0 ? 'bg-zinc-600' : 'bg-zinc-800'
+          }" style="height: ${hPct}%"></div>
+          <span class="text-[10px] font-medium ${item.isToday ? 'text-emerald-400 font-bold' : 'text-zinc-500'}">${item.label}</span>
+        `;
+        weeklyBars.appendChild(col);
+      });
+
+      // Today's activity log
+      const logList = document.getElementById('todayLogList');
+      logList.innerHTML = '';
+      const combinedLogs = [];
+      today.completedSetIndices.forEach(idx => {
+        if (plan[idx] !== undefined) {
+          combinedLogs.push({
+            type: 'set',
+            idx,
+            reps: plan[idx],
+            label: `รอบที่ ${idx + 1}`,
+            time: (today.setTimestamps && today.setTimestamps[idx]) || 'วันนี้'
+          });
+        }
+      });
+      today.extraLogs.forEach(item => {
+        combinedLogs.push({ type: 'extra', id: item.id, reps: item.reps, label: item.label, time: item.time });
+      });
+
+      if (combinedLogs.length === 0) {
+        logList.innerHTML = '<li class="text-xs text-zinc-500 py-2 text-center">ยังไม่มีบันทึกวันนี้ แตะที่รายการด้านบนเพื่อเริ่มเลย!</li>';
+      } else {
+        combinedLogs.slice().reverse().forEach(entry => {
+          const li = document.createElement('li');
+          li.className = 'flex items-center justify-between px-3 py-2 rounded-xl bg-zinc-950/60 border border-zinc-800/70';
+          li.innerHTML = `
+            <div class="flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full ${entry.type === 'set' ? 'bg-emerald-400' : 'bg-sky-400'}"></span>
+              <span class="text-zinc-200 font-medium">${entry.label}</span>
+              <span class="text-xs text-zinc-500">${entry.time}</span>
+            </div>
+            <div class="flex items-center gap-2.5">
+              <span class="font-bold text-emerald-400 tabular-nums">+${entry.reps}</span>
+              ${entry.type === 'extra' ? `<button type="button" class="del-log-btn text-zinc-500 hover:text-rose-400 text-xs" data-id="${entry.id}">✕</button>` : ''}
+            </div>
+          `;
+          if (entry.type === 'extra') {
+            li.querySelector('.del-log-btn').addEventListener('click', () => removeExtraLog(entry.id));
+          }
+          logList.appendChild(li);
+        });
+      }
+    }
+
+    // Rest Timer Logic
+    function updateTimerDisplay() {
+      const m = String(Math.floor(timerSecondsLeft / 60)).padStart(2, '0');
+      const s = String(timerSecondsLeft % 60).padStart(2, '0');
+      const el = document.getElementById('timerDisplay');
+      el.textContent = `${m}:${s}`;
+      el.className = timerSecondsLeft <= 5 && timerInterval
+        ? 'text-sm font-bold tabular-nums text-amber-400'
+        : 'text-sm font-bold tabular-nums text-zinc-200';
+    }
+
+    function stopTimer() {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+      document.getElementById('timerToggleBtn').textContent = 'เริ่ม';
+    }
+
+    function toggleTimer() {
+      if (timerInterval) {
+        stopTimer();
+        return;
+      }
+      if (timerSecondsLeft <= 0) timerSecondsLeft = timerDefaultSeconds;
+      document.getElementById('timerToggleBtn').textContent = 'หยุด';
+      timerInterval = setInterval(() => {
+        timerSecondsLeft--;
+        updateTimerDisplay();
+        if (timerSecondsLeft <= 0) {
+          stopTimer();
+          playChime(false);
+          showToast('⏰ หมดเวลาพักแล้ว ลุยต่อเลย!');
+        }
+      }, 1000);
+    }
+
+    // Modal Logic
+    function openGoalModal() {
+      document.getElementById('goalInput').value = state.goal;
+      const modal = document.getElementById('goalModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeGoalModal() {
+      const modal = document.getElementById('goalModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function openPinGuide() {
+      const modal = document.getElementById('pinGuideModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closePinGuide() {
+      const modal = document.getElementById('pinGuideModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    // Event Bindings
+    document.getElementById('soundToggleBtn').addEventListener('click', () => {
+      state.soundEnabled = !state.soundEnabled;
+      saveState();
+      render();
+      showToast(state.soundEnabled ? 'เปิดเสียงแจ้งเตือนแล้ว' : 'ปิดเสียงแจ้งเตือนแล้ว');
+    });
+
+    document.getElementById('openGoalModalBtn').addEventListener('click', openGoalModal);
+    document.getElementById('closeGoalModalBtn').addEventListener('click', closeGoalModal);
+    document.getElementById('openPinGuideBtn').addEventListener('click', openPinGuide);
+    document.getElementById('closePinGuideBtn').addEventListener('click', closePinGuide);
+    document.getElementById('closePinGuideConfirmBtn').addEventListener('click', closePinGuide);
+
+    document.querySelectorAll('.goal-preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.getElementById('goalInput').value = btn.dataset.goalPreset;
+      });
+    });
+
+    document.getElementById('saveGoalBtn').addEventListener('click', () => {
+      const newGoal = Math.max(5, Math.min(1000, parseInt(document.getElementById('goalInput').value, 10) || 100));
+      state.goal = newGoal;
+      const today = getTodayData();
+      today.goalAtDay = newGoal;
+      saveState();
+      closeGoalModal();
+      render();
+      showToast(`ตั้งเป้าหมาย ${newGoal} ครั้งเรียบร้อย`);
+    });
+
+    document.querySelectorAll('.quick-add-btn').forEach(btn => {
+      btn.addEventListener('click', () => addExtraReps(btn.dataset.quickAdd, 'บันทึกด่วน'));
+    });
+
+    document.getElementById('customAddForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const input = document.getElementById('customAddInput');
+      const val = parseInt(input.value, 10);
+      if (val > 0) {
+        addExtraReps(val, 'กรอกเพิ่มเอง');
+        input.value = '';
+      }
+    });
+
+    document.getElementById('undoLastBtn').addEventListener('click', undoLastAction);
+
+    document.getElementById('resetTodayBtn').addEventListener('click', () => {
+      const key = getLocalDateKey(0);
+      state.days[key] = { completedSetIndices: [], extraLogs: [], goalAtDay: state.goal };
+      saveState();
+      render();
+      showToast('ล้างข้อมูลวันนี้แล้ว');
+    });
+
+    document.querySelectorAll('.timer-preset').forEach(btn => {
+      btn.addEventListener('click', () => {
+        stopTimer();
+        timerDefaultSeconds = parseInt(btn.dataset.timerSec, 10);
+        timerSecondsLeft = timerDefaultSeconds;
+        updateTimerDisplay();
+      });
+    });
+
+    document.getElementById('timerToggleBtn').addEventListener('click', toggleTimer);
+    document.getElementById('timerResetBtn').addEventListener('click', () => {
+      stopTimer();
+      timerSecondsLeft = timerDefaultSeconds;
+      updateTimerDisplay();
+    });
+
+    // Init
+    updateTimerDisplay();
+    render();
+  </script>
+</body>
+</html>
